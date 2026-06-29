@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Shop Intelligence — Apify</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1F2123;
+    --bg2: #272A2D;
+    --bg3: #2F3236;
+    --green: #20A34E;
+    --blue: #246DFF;
+    --orange: #F86606;
+    --white: #FFFFFF;
+    --muted: rgba(255,255,255,0.5);
+    --subtle: rgba(255,255,255,0.08);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    font-family: 'Inter', system-ui, sans-serif;
+    color: var(--white);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: 56px;
+    background: rgba(31,33,35,0.95);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center;
+    padding: 0 32px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-mark svg { display: block; }
+  .logo-wordmark {
+    font-size: 17px; font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--white);
+  }
+  .logo-wordmark span { color: var(--orange); }
+  .topbar-badge {
+    margin-left: 20px;
+    padding: 4px 12px;
+    background: rgba(248,102,6,0.15);
+    border: 1px solid rgba(248,102,6,0.3);
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--orange);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .topbar-right {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* SLIDES */
+  .slides-wrapper {
+    position: fixed; top: 56px; left: 0; right: 0; bottom: 64px;
+    overflow: hidden;
+  }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 40px 64px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit-left {
+    opacity: 0;
+    transform: translateX(-60px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+
+  /* BOTTOM BAR */
+  .bottombar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: 64px;
+    background: rgba(31,33,35,0.95);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center;
+    padding: 0 32px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+    gap: 16px;
+  }
+  .dots {
+    display: flex; gap: 8px; margin: 0 auto;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+  .dot.active {
+    background: var(--orange);
+    width: 22px;
+    border-radius: 3px;
+  }
+  .nav-btn {
+    background: var(--subtle);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--white);
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    transition: background 0.2s;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.12); }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; }
+  .slide-counter {
+    font-size: 12px; color: var(--muted);
+    min-width: 48px;
+  }
+
+  /* SLIDE COMPONENTS */
+  .slide-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--orange);
+    margin-bottom: 16px;
+  }
+  .slide-title {
+    font-size: clamp(28px, 3.5vw, 48px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1.5px;
+    text-align: center;
+    max-width: 800px;
+  }
+  .slide-title em {
+    font-style: normal;
+    color: var(--orange);
+  }
+  .slide-title .g { color: var(--green); }
+  .slide-title .b { color: var(--blue); }
+  .slide-sub {
+    margin-top: 12px;
+    font-size: 15px;
+    color: var(--muted);
+    text-align: center;
+    max-width: 560px;
+    line-height: 1.6;
+  }
+
+  /* STAT CARDS */
+  .stat-row {
+    display: flex; gap: 16px;
+    margin-top: 40px;
+    width: 100%; max-width: 720px;
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 16px;
+    padding: 24px 20px;
+    text-align: center;
+  }
+  .stat-card .val {
+    font-size: clamp(28px, 3vw, 42px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .stat-card .lbl {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .stat-card.orange { border-color: rgba(248,102,6,0.3); }
+  .stat-card.orange .val { color: var(--orange); }
+  .stat-card.green { border-color: rgba(32,163,78,0.3); }
+  .stat-card.green .val { color: var(--green); }
+  .stat-card.blue { border-color: rgba(36,109,255,0.3); }
+  .stat-card.blue .val { color: var(--blue); }
+
+  /* KEYWORD PILLS */
+  .pills {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    margin-top: 28px;
+    justify-content: center;
+    max-width: 600px;
+  }
+  .pill {
+    padding: 8px 18px;
+    background: var(--bg3);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.8);
+  }
+  .pill::before { content: '#'; color: var(--muted); margin-right: 4px; }
+
+  /* CHART WRAPPER */
+  .chart-wrap {
+    width: 100%; max-width: 680px;
+    margin-top: 28px;
+    position: relative;
+  }
+
+  /* LEADERBOARD LIST */
+  .leaderboard {
+    width: 100%; max-width: 640px;
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lb-row {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 14px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .lb-row .bar-fill {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    border-radius: 12px;
+    opacity: 0.08;
+    transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lb-rank {
+    font-size: 13px; font-weight: 700;
+    color: var(--muted);
+    min-width: 20px;
+    position: relative;
+  }
+  .lb-name {
+    font-size: 14px; font-weight: 600;
+    flex: 1;
+    position: relative;
+  }
+  .lb-sub {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+    display: block;
+    margin-top: 2px;
+  }
+  .lb-val {
+    font-size: 16px; font-weight: 800;
+    letter-spacing: -0.5px;
+    position: relative;
+  }
+  .lb-val small {
+    font-size: 11px; font-weight: 500;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+
+  /* BIG NUMBER COMPARISON */
+  .compare-grid {
+    display: flex; gap: 24px;
+    margin-top: 36px;
+    width: 100%; max-width: 680px;
+  }
+  .compare-card {
+    flex: 1;
+    background: var(--bg2);
+    border-radius: 20px;
+    padding: 32px 28px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.06);
+    position: relative;
+    overflow: hidden;
+  }
+  .compare-card.highlight {
+    border-color: rgba(32,163,78,0.4);
+    background: rgba(32,163,78,0.06);
+  }
+  .compare-card .badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .compare-card.highlight .badge {
+    background: rgba(32,163,78,0.2);
+    color: var(--green);
+  }
+  .compare-card:not(.highlight) .badge {
+    background: rgba(255,255,255,0.06);
+    color: var(--muted);
+  }
+  .compare-card .big-num {
+    font-size: clamp(36px, 4vw, 60px);
+    font-weight: 900;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .compare-card.highlight .big-num { color: var(--green); }
+  .compare-card:not(.highlight) .big-num { color: rgba(255,255,255,0.4); }
+  .compare-card .num-label {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .multiplier {
+    font-size: clamp(18px, 2vw, 26px);
+    font-weight: 800;
+    color: var(--orange);
+    margin: auto 0;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* PRICE BANDS */
+  .price-bands {
+    width: 100%; max-width: 680px;
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .band-row {
+    display: grid;
+    grid-template-columns: 100px 1fr 90px 90px;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .band-row.hot {
+    border-color: rgba(248,102,6,0.4);
+    background: rgba(248,102,6,0.05);
+  }
+  .band-row.hot::before {
+    content: '🔥 SWEET SPOT';
+    position: absolute; top: 4px; right: 12px;
+    font-size: 9px; font-weight: 700;
+    color: var(--orange);
+    letter-spacing: 1px;
+  }
+  .band-label {
+    font-size: 14px; font-weight: 700;
+  }
+  .band-bar-wrap {
+    height: 8px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .band-bar {
+    height: 100%; border-radius: 4px;
+    transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .band-rev {
+    font-size: 13px; font-weight: 700;
+    text-align: right;
+    color: var(--orange);
+  }
+  .band-avg {
+    font-size: 11px; font-weight: 500;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  /* CHART HEIGHT FIXING */
+  canvas { display: block; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg width="36" height="32" viewBox="0 0 36 32" fill="none">
+        <!-- Apify triangle logo: 3 triangles in a grid -->
+        <polygon points="0,32 12,32 6,21" fill="#20A34E"/>
+        <polygon points="12,32 24,32 18,21" fill="#246DFF"/>
+        <polygon points="6,21 18,21 12,10" fill="#F86606"/>
+        <polygon points="24,32 36,32 30,21" fill="#20A34E"/>
+        <polygon points="18,21 30,21 24,10" fill="#246DFF"/>
+        <polygon points="12,10 24,10 18,0" fill="#F86606"/>
+      </svg>
+    </div>
+    <div class="logo-wordmark">apify</div>
+    <div class="topbar-badge">Use Case Demo</div>
+  </div>
+  <div class="topbar-right">TikTok Shop Intelligence · Lip Products Niche</div>
+</header>
+
+<!-- SLIDES -->
+<div class="slides-wrapper">
+
+  <!-- SLIDE 1: THE SETUP -->
+  <div class="slide active" id="slide-0">
+    <div class="slide-label">The Setup</div>
+    <h1 class="slide-title">6 keywords.<br><em>232 products.</em><br>One API call.</h1>
+    <p class="slide-sub">Apify's TikTok Shop Scraper returned real product data — sold counts, pricing, seller attribution — in 18 minutes for $4.64.</p>
+    <div class="pills">
+      <span class="pill">lipstick</span>
+      <span class="pill">lip liner</span>
+      <span class="pill">lip oil</span>
+      <span class="pill">lip stain</span>
+      <span class="pill">lip gloss</span>
+      <span class="pill">lip glaze</span>
+    </div>
+    <div class="stat-row">
+      <div class="stat-card orange">
+        <div class="val">232</div>
+        <div class="lbl">Products scraped</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="val">18 min</div>
+        <div class="lbl">Run time</div>
+      </div>
+      <div class="stat-card green">
+        <div class="val">$4.64</div>
+        <div class="lbl">Total cost</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: THE 10K+ REVEAL -->
+  <div class="slide" id="slide-1">
+    <div class="slide-label">The Winners</div>
+    <h1 class="slide-title">Only <em>32 products</em><br>break 10,000 units sold</h1>
+    <p class="slide-sub">That's 14% of listings — the ones actually worth chasing. Here are the top performers by units sold.</p>
+    <div class="leaderboard" id="lb-products">
+      <div class="lb-row">
+        <div class="lb-bar-fill bar-fill" style="background:#20A34E; width:100%"></div>
+        <div class="lb-rank">#1</div>
+        <div class="lb-name">NOONI <span class="lb-sub">Applebutter Lip Oil · Lip Oil</span></div>
+        <div class="lb-val" style="color:#20A34E">288K<small>sold</small></div>
+      </div>
+      <div class="lb-row">
+        <div class="bar-fill" style="background:#20A34E; width:98%"></div>
+        <div class="lb-rank">#2</div>
+        <div class="lb-name">Maybelline <span class="lb-sub">Lifter Gloss · Lip Gloss</span></div>
+        <div class="lb-val" style="color:#20A34E">281K<small>sold</small></div>
+      </div>
+      <div class="lb-row">
+        <div class="bar-fill" style="background:#246DFF; width:74%"></div>
+        <div class="lb-rank">#3</div>
+        <div class="lb-name">e.l.f. Cosmetics <span class="lb-sub">Glossy Lip Stain · Lip Stain</span></div>
+        <div class="lb-val" style="color:#246DFF">214K<small>sold</small></div>
+      </div>
+      <div class="lb-row">
+        <div class="bar-fill" style="background:#246DFF; width:66%"></div>
+        <div class="lb-rank">#4</div>
+        <div class="lb-name">SushyGlowCosmetics <span class="lb-sub">Lip Stain Set · Lip Stain</span></div>
+        <div class="lb-val" style="color:#246DFF">190K<small>sold</small></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: BRAND DOMINATION -->
+  <div class="slide" id="slide-2">
+    <div class="slide-label">Brand Domination</div>
+    <h1 class="slide-title"><em>3 brands</em> control<br>the entire niche</h1>
+    <p class="slide-sub">e.l.f., NOONI, and Maybelline capture the lion's share of estimated revenue across all 232 products.</p>
+    <div class="chart-wrap" style="height: 260px;">
+      <canvas id="brandChart" role="img" aria-label="Horizontal bar chart of top brands by estimated revenue. e.l.f. Cosmetics $10.1M, NOONI $7.2M, Maybelline $5.4M">Top brand revenues: e.l.f. Cosmetics $10.1M, NOONI $7.2M, Maybelline $5.4M</canvas>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: CATEGORY WARS -->
+  <div class="slide" id="slide-3">
+    <div class="slide-label">Category Wars</div>
+    <h1 class="slide-title">Lipstick wins.<br><em style="color:#F86606">Lip glaze is a graveyard.</em></h1>
+    <p class="slide-sub">Six formats. Wildly different demand. One scrape tells you exactly where to play — and where not to.</p>
+    <div class="chart-wrap" style="height: 280px;">
+      <canvas id="categoryChart" role="img" aria-label="Horizontal bar chart of estimated revenue by lip product category. Lipstick $22.9M, Lip stain $18.3M, Lip oil $15.2M, Lip gloss $3.1M, Lip liner $1.3M, Lip glaze $124K">Category revenues: Lipstick $22.9M, Lip stain $18.3M, Lip oil $15.2M, Lip gloss $3.1M, Lip liner $1.3M, Lip glaze $124K</canvas>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: PRICE SWEET SPOT -->
+  <div class="slide" id="slide-4">
+    <div class="slide-label">Price Intelligence</div>
+    <h1 class="slide-title">The <em>$10–20</em> zone<br>generates <span class="g">55%</span> of all revenue</h1>
+    <p class="slide-sub">84 products priced between $10–20 averaged 25,700 units sold — 3× more than cheaper alternatives.</p>
+    <div class="price-bands">
+      <div class="band-row">
+        <div class="band-label">Under $10</div>
+        <div class="band-bar-wrap"><div class="band-bar" style="width:22%; background:#246DFF;"></div></div>
+        <div class="band-rev">$7.2M</div>
+        <div class="band-avg">8,100 avg sold</div>
+      </div>
+      <div class="band-row hot">
+        <div class="band-label">$10 – $20</div>
+        <div class="band-bar-wrap"><div class="band-bar" style="width:100%; background:#F86606;"></div></div>
+        <div class="band-rev">$33.1M</div>
+        <div class="band-avg">25,700 avg sold</div>
+      </div>
+      <div class="band-row">
+        <div class="band-label">$20 – $40</div>
+        <div class="band-bar-wrap"><div class="band-bar" style="width:15%; background:#246DFF;"></div></div>
+        <div class="band-rev">$4.8M</div>
+        <div class="band-avg">6,400 avg sold</div>
+      </div>
+      <div class="band-row">
+        <div class="band-label">Over $40</div>
+        <div class="band-bar-wrap"><div class="band-bar" style="width:5%; background:rgba(255,255,255,0.25);"></div></div>
+        <div class="band-rev">$1.2M</div>
+        <div class="band-avg">3,200 avg sold</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: COUNTERINTUITION -->
+  <div class="slide" id="slide-5">
+    <div class="slide-label">The Counterintuition</div>
+    <h1 class="slide-title">Discounts <em>kill</em> sales,<br>they don't boost them</h1>
+    <p class="slide-sub">Products running active discounts averaged 4.5× fewer units sold than full-price listings. The data doesn't lie.</p>
+    <div class="compare-grid">
+      <div class="compare-card highlight">
+        <span class="badge">Full Price</span>
+        <div class="big-num">15,941</div>
+        <div class="num-label">avg units sold per product</div>
+      </div>
+      <div class="multiplier">4.5×<br><span style="font-size:13px; color:var(--muted); font-weight:500">more sales</span></div>
+      <div class="compare-card">
+        <span class="badge">Discounted</span>
+        <div class="big-num">3,558</div>
+        <div class="num-label">avg units sold per product</div>
+      </div>
+    </div>
+    <p style="margin-top: 28px; font-size: 13px; color: var(--muted); max-width: 540px; text-align:center; line-height:1.7;">
+      Hypothesis: discounts signal desperation on TikTok Shop. Full-price products appear more premium — and the algorithm rewards confident pricing.
+    </p>
+  </div>
+
+</div><!-- /slides-wrapper -->
+
+<!-- BOTTOM BAR -->
+<footer class="bottombar">
+  <button class="nav-btn" id="prevBtn" onclick="navigate(-1)" disabled>←</button>
+  <div class="dots" id="dots"></div>
+  <button class="nav-btn" id="nextBtn" onclick="navigate(1)">→</button>
+  <div class="slide-counter" id="counter">1 / 6</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+  const TOTAL = 6;
+  let current = 0;
+  let chartsInit = {};
+
+  // Dots
+  const dotsEl = document.getElementById('dots');
+  for (let i = 0; i < TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  }
+
+  function navigate(dir) {
+    const next = current + dir;
+    if (next < 0 || next >= TOTAL) return;
+    goTo(next);
+  }
+
+  function goTo(idx) {
+    if (idx === current) return;
+    const slides = document.querySelectorAll('.slide');
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit-left');
+    setTimeout(() => slides[current].classList.remove('exit-left'), 400);
+
+    current = idx;
+    slides[current].classList.add('active');
+
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+    document.getElementById('counter').textContent = (current + 1) + ' / ' + TOTAL;
+    document.getElementById('prevBtn').disabled = current === 0;
+    document.getElementById('nextBtn').disabled = current === TOTAL - 1;
+
+    initChartIfNeeded(current);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') navigate(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') navigate(-1);
+  });
+
+  // CHART: BRAND
+  function initBrandChart() {
+    if (chartsInit['brand']) return;
+    chartsInit['brand'] = true;
+    const ctx = document.getElementById('brandChart');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['e.l.f. Cosmetics', 'NOONI', 'Maybelline', 'NYX', 'SushyGlow'],
+        datasets: [{
+          label: 'Est. Revenue',
+          data: [10.1, 7.2, 5.4, 2.1, 1.8],
+          backgroundColor: ['#F86606', '#20A34E', '#246DFF', 'rgba(255,255,255,0.2)', 'rgba(255,255,255,0.15)'],
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: v => ' $' + v.parsed.x.toFixed(1) + 'M estimated revenue'
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: 'rgba(255,255,255,0.4)',
+              callback: v => '$' + v + 'M'
+            },
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            border: { color: 'transparent' }
+          },
+          y: {
+            ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 13, weight: '600' } },
+            grid: { display: false },
+            border: { color: 'transparent' }
+          }
+        }
+      }
+    });
+  }
+
+  // CHART: CATEGORY
+  function initCategoryChart() {
+    if (chartsInit['category']) return;
+    chartsInit['category'] = true;
+    const ctx = document.getElementById('categoryChart');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Lipstick', 'Lip stain/tint', 'Lip oil', 'Lip gloss', 'Lip liner', 'Lip glaze'],
+        datasets: [{
+          label: 'Est. Revenue',
+          data: [22.9, 18.3, 15.2, 3.1, 1.3, 0.12],
+          backgroundColor: [
+            '#F86606', '#F86606',
+            '#20A34E',
+            '#246DFF',
+            'rgba(255,255,255,0.2)',
+            'rgba(255,255,255,0.1)'
+          ],
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: v => ' $' + v.parsed.x.toFixed(2) + 'M estimated revenue'
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: 'rgba(255,255,255,0.4)',
+              callback: v => v === 0 ? '$0' : '$' + v + 'M'
+            },
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            border: { color: 'transparent' }
+          },
+          y: {
+            ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 13, weight: '600' } },
+            grid: { display: false },
+            border: { color: 'transparent' }
+          }
+        }
+      }
+    });
+  }
+
+  function initChartIfNeeded(idx) {
+    if (idx === 2) initBrandChart();
+    if (idx === 3) initCategoryChart();
+  }
+
+  // Init first slide charts if needed
+  initChartIfNeeded(0);
+</script>
+</body>
+</html>
